@@ -1,24 +1,27 @@
 import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
 import { z } from 'zod';
-import { getPool } from './index';
+import { getDb } from './index';
 
 const uuidSchema = z.string().uuid();
 
-export type TenantTransaction = Parameters<Parameters<ReturnType<typeof drizzle>['transaction']>[0]>[0];
+export type TenantTransaction = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
 /**
  * Executes a database operation strictly scoped to one clinic tenant.
  *
- * Uses `SET LOCAL` inside a PostgreSQL transaction so the tenant context is
- * automatically cleared on COMMIT or ROLLBACK — safe with connection pooling.
+ * Uses transaction-local `set_config('app.current_clinic_id', ..., true)`
+ * (equivalent to PostgreSQL `SET LOCAL`), so the tenant context is cleared
+ * automatically on COMMIT or ROLLBACK and cannot leak across pooled connections.
+ *
+ * SECURITY: Always derive `clinicId` from a verified server-side session or
+ * explicit server authorization check — NEVER trust a raw client-supplied ID.
  */
 export async function withTenant<T>(
   clinicId: string,
   fn: (tx: TenantTransaction) => Promise<T>,
 ): Promise<T> {
   const safeClinicId = uuidSchema.parse(clinicId);
-  const db = drizzle(getPool());
+  const db = getDb();
 
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('app.current_clinic_id', ${safeClinicId}, true)`);

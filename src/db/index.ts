@@ -1,13 +1,15 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
+import * as schema from './schema';
 
 /**
- * Runtime PostgreSQL connection pool.
- * MUST connect using the restricted `app_user` role (non-superuser, NOBYPASSRLS).
+ * Runtime PostgreSQL connection pool and cached Drizzle instance.
+ * MUST connect using the restricted `app_user` role (NOSUPERUSER, NOBYPASSRLS).
  * Never pass MIGRATION_DATABASE_URL here.
  */
 const globalForDb = globalThis as unknown as {
   pgPool?: Pool;
+  drizzleClient?: ReturnType<typeof drizzle<typeof schema>>;
 };
 
 export function getPool(): Pool {
@@ -26,12 +28,11 @@ export function getPool(): Pool {
   return globalForDb.pgPool;
 }
 
-export const db = new Proxy({} as ReturnType<typeof drizzle>, {
-  get(_target, prop) {
-    const instance = drizzle(getPool());
-    const value = Reflect.get(instance, prop);
-    return typeof value === 'function' ? value.bind(instance) : value;
-  },
-});
+export function getDb() {
+  if (!globalForDb.drizzleClient) {
+    globalForDb.drizzleClient = drizzle(getPool(), { schema });
+  }
+  return globalForDb.drizzleClient;
+}
 
-export type DbClient = ReturnType<typeof drizzle>;
+export type DbClient = ReturnType<typeof getDb>;
