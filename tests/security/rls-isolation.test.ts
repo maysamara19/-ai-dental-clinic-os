@@ -56,11 +56,6 @@ describe.skipIf(!runLive)('PostgreSQL RLS cross-tenant isolation (real app_user)
 
   afterAll(async () => {
     if (adminPool) {
-      await adminPool.query(`DELETE FROM audit_logs WHERE clinic_id IN ($1, $2)`, [clinicA, clinicB]);
-      await adminPool.query(`DELETE FROM user_roles WHERE clinic_id IN ($1, $2)`, [clinicA, clinicB]);
-      await adminPool.query(`DELETE FROM sessions WHERE clinic_id IN ($1, $2)`, [clinicA, clinicB]);
-      await adminPool.query(`DELETE FROM users WHERE clinic_id IN ($1, $2)`, [clinicA, clinicB]);
-      await adminPool.query(`DELETE FROM roles WHERE clinic_id IN ($1, $2)`, [clinicA, clinicB]);
       await adminPool.query(`DELETE FROM clinics WHERE id IN ($1, $2)`, [clinicA, clinicB]);
       await adminPool.end();
     }
