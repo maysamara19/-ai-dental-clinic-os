@@ -1,0 +1,31 @@
+# Provider-agnostic local development infrastructure (PostgreSQL 16 + optional private MinIO)
+# Usage:
+#   cp .env.example .env.local  (and replace placeholder passwords)
+#   docker compose --env-file .env.local up -d postgres
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dental_os_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-dental_os_dev}
+      POSTGRES_USER: ${POSTGRES_USER:-migration_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.local}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env.local}
+    ports:
+      # Bound strictly to localhost — never expose PostgreSQL to 0.0.0.0 in production
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-migration_owner} -d ${POSTGRES_DB:-dental_os_dev}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  postgres_data:
+    driver: local
