@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { resolveLocale, getMessages } from '@/i18n/request';
-import { Button, Input } from '@/components/ui/primitives';
+import { LoginForm } from '@/components/auth/login-form';
+import { getMessages, resolveLocale } from '@/i18n/request';
 
 export default async function LoginPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = await params;
@@ -13,13 +13,16 @@ export default async function LoginPage({ params }: { params: Promise<{ locale: 
         <h1 className="text-xl font-bold text-foreground">{m.auth.loginTitle}</h1>
         <p className="mt-1 text-sm text-muted">{m.auth.loginSubtitle}</p>
       </div>
-      <form noValidate data-auth-wiring="pending-csrf-json" className="space-y-3">
-        <Input name="clinicSlug" label={m.auth.clinicSlug} autoComplete="organization" required />
-        <Input name="email" type="email" label={m.auth.email} autoComplete="email" required />
-        <Input name="password" type="password" label={m.auth.password} autoComplete="current-password" required />
-        <Button type="submit" disabled aria-disabled="true" className="w-full">{m.auth.submitLogin}</Button>
-      </form>
-      <p className="text-xs text-muted">{m.auth.pendingNotice}</p>
+      <LoginForm
+        locale={locale}
+        labels={{
+          clinicSlug: m.auth.clinicSlug,
+          email: m.auth.email,
+          password: m.auth.password,
+          submitLogin: m.auth.submitLogin,
+          invalidError: m.stage3e.loadError,
+        }}
+      />
       <div className="text-xs">
         <Link href={`/${locale}/forgot-password`} className="text-primary hover:underline">
           {m.auth.forgotLink}

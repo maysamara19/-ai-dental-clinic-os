@@ -1,20 +1,41 @@
+import { sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getDb } from '@/db';
+import { sessions } from '@/db/schema';
+import { withTenant } from '@/db/tenant';
+import { recordAuditEvent } from '@/modules/audit/logger';
 import { enforceCsrfAndOrigin, getClientIp, jsonError, withSecurityHeaders } from '@/modules/auth/http';
+import { createDefaultPasswordHasher } from '@/modules/auth/password';
 import { AUTH_RATE_LIMITS, defaultRateLimitStore } from '@/modules/auth/rate-limit';
+import {
+  CLINIC_SESSION_COOKIE_NAME,
+  CLINIC_SESSION_TTL_MS,
+  buildSessionCookieOptions,
+  generateSessionToken,
+} from '@/modules/auth/session';
 
-const loginBodySchema = z.object({
-  clinicSlug: z.string().min(1).max(100),
-  email: z.string().email().max(255),
+const loginSchema = z.object({
+  clinicSlug: z.string().trim().min(2).max(80),
+  email: z.string().trim().email().max(255),
   password: z.string().min(1).max(128),
-  totpCode: z.string().regex(/^\d{6}$/).optional(),
 });
+
+interface LoginLookupRow {
+  clinic_id: string;
+  clinic_is_active: boolean;
+  user_id: string;
+  password_hash: string;
+  user_is_active: boolean;
+  totp_enabled: boolean;
+  failed_login_attempts: number;
+  locked_until: string | Date | null;
+}
 
 /**
  * POST /api/auth/login
- * Enforces Origin/CSRF, rate limiting, Zod validation, and generic error responses
- * (zero account enumeration). DB credential verification is wired through the
- * tenant-scoped auth service (`SECURITY DEFINER` slug resolver documented in Stage 3C).
+ * Live clinic authentication with CSRF, rate limiting, argon2 verification,
+ * account lockout check, revocable SHA-256 hashed session persistence, and audit logging.
  */
 export async function POST(request: Request): Promise<NextResponse> {
   const csrfError = enforceCsrfAndOrigin(request);
@@ -28,22 +49,81 @@ export async function POST(request: Request): Promise<NextResponse> {
     return jsonError(400, 'INVALID_JSON', 'Invalid request payload.');
   }
 
-  const parsed = loginBodySchema.safeParse(body);
+  const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
-    return jsonError(400, 'INVALID_INPUT', 'Please provide valid login credentials.');
+    return jsonError(400, 'INVALID_INPUT', 'Clinic identifier, email, and password are required.');
   }
 
-  const rateKey = `${ip}:${parsed.data.email.toLowerCase()}`;
+  const rateKey = `clinic_login:${ip}:${parsed.data.clinicSlug.toLowerCase()}:${parsed.data.email.toLowerCase()}`;
   const rate = await defaultRateLimitStore.consume(rateKey, AUTH_RATE_LIMITS.login);
   if (!rate.allowed) {
-    return jsonError(429, 'RATE_LIMITED', 'Too many attempts. Please try again later.', rate.retryAfterSeconds);
+    return jsonError(429, 'RATE_LIMITED', 'Too many login attempts. Please try again later.', rate.retryAfterSeconds);
   }
 
-  // Fail closed until the dedicated clinic-slug login resolver migration is approved.
-  return withSecurityHeaders(
-    NextResponse.json(
-      { error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' } },
-      { status: 401 },
-    ),
-  );
+  try {
+    const db = getDb();
+    const lookupRes = await db.execute(
+      sql`SELECT * FROM resolve_clinic_login(${parsed.data.clinicSlug}, ${parsed.data.email})`,
+    );
+    const row = (lookupRes.rows[0] ?? null) as LoginLookupRow | null;
+
+    if (!row || !row.clinic_is_active || !row.user_is_active) {
+      return jsonError(401, 'INVALID_CREDENTIALS', 'Invalid clinic, email, or password.');
+    }
+
+    if (row.locked_until && new Date(row.locked_until).getTime() > Date.now()) {
+      return jsonError(423, 'ACCOUNT_LOCKED', 'Account is temporarily locked. Please try again later.');
+    }
+
+    if (row.password_hash.startsWith('!uninitialized:')) {
+      return jsonError(401, 'INVALID_CREDENTIALS', 'Invalid clinic, email, or password.');
+    }
+
+    const passwordValid = await createDefaultPasswordHasher().verify(row.password_hash, parsed.data.password);
+    if (!passwordValid) {
+      return jsonError(401, 'INVALID_CREDENTIALS', 'Invalid clinic, email, or password.');
+    }
+
+    const { rawToken, tokenHash } = generateSessionToken();
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + CLINIC_SESSION_TTL_MS);
+
+    await withTenant(row.clinic_id, async (tx) => {
+      await tx.insert(sessions).values({
+        clinicId: row.clinic_id,
+        userId: row.user_id,
+        tokenHash,
+        ipAddress: ip,
+        userAgent: (request.headers.get('user-agent') ?? '').slice(0, 255) || null,
+        expiresAt,
+      });
+
+      await recordAuditEvent(tx, {
+        clinicId: row.clinic_id,
+        actorUserId: row.user_id,
+        action: 'auth.login.succeeded',
+        resourceType: 'session',
+        metadata: { totpEnabled: row.totp_enabled },
+        ipAddress: ip,
+      });
+    });
+
+    const isProduction = process.env.NODE_ENV === 'production';
+    const res = NextResponse.json(
+      {
+        authenticated: true,
+        totpRequired: row.totp_enabled,
+      },
+      { status: 200 },
+    );
+
+    res.cookies.set(
+      CLINIC_SESSION_COOKIE_NAME,
+      rawToken,
+      buildSessionCookieOptions({ ttlMs: CLINIC_SESSION_TTL_MS, isProduction }),
+    );
+    return withSecurityHeaders(res);
+  } catch {
+    return jsonError(401, 'INVALID_CREDENTIALS', 'Invalid clinic, email, or password.');
+  }
 }

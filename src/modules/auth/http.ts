@@ -36,14 +36,28 @@ export function jsonError(status: number, code: string, message: string, retryAf
 }
 
 /**
- * Enforces Origin/Referer validation AND signed double-submit CSRF token check
- * for state-changing HTTP requests (`POST`, `PUT`, `PATCH`, `DELETE`).
+ * Resolves the effective request origin behind reverse proxies (e.g. Codespaces)
+ * strictly against ALLOWED_ORIGINS without weakening CSRF protection.
  */
+function resolveEffectiveOrigin(request: Request): string | null {
+  const rawOrigin = request.headers.get('origin');
+  if (rawOrigin && rawOrigin !== 'null') return rawOrigin;
+
+  const referer = request.headers.get('referer');
+  if (referer) return null;
+
+  const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() ?? '';
+  if (!forwardedHost) return null;
+
+  const proto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'http' ? 'http' : 'https';
+  return `${proto}://${forwardedHost}`;
+}
+
 export function enforceCsrfAndOrigin(request: Request): NextResponse | null {
   if (!isStateChangingMethod(request.method)) return null;
 
   const originValid = validateRequestOrigin({
-    originHeader: request.headers.get('origin'),
+    originHeader: resolveEffectiveOrigin(request),
     refererHeader: request.headers.get('referer'),
     allowedOrigins: getAllowedOrigins(),
   });
