@@ -1,5 +1,6 @@
 import React from 'react';
-import { AppShell, translateNavGroups } from '@/components/shell/app-shell';
+import { AppShell } from '@/components/shell/app-shell';
+import { translateNavGroups } from '@/lib/navigation';
 import { resolveLocale, getMessages, t } from '@/i18n/request';
 import { filterPlatformNav } from '@/lib/navigation';
 import { ErrorState } from '@/components/ui/feedback';

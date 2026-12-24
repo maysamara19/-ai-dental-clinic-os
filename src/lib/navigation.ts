@@ -146,3 +146,18 @@ export function filterPlatformNav(
   if (principalKind !== 'platform_admin') return [];
   return PLATFORM_NAV_GROUPS;
 }
+
+export function translateNavGroups(
+  groups: readonly NavGroup[],
+  translate: (key: string) => string,
+) {
+  return groups.map((g) => ({
+    id: g.id,
+    label: translate(g.labelKey),
+    items: g.items.map((item) => ({
+      id: item.id,
+      label: translate(item.labelKey),
+      href: item.href,
+    })),
+  }));
+}
