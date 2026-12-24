@@ -101,6 +101,7 @@ jobs:
 
       - name: Dependency vulnerability audit (high/critical prod deps)
         continue-on-error: true
+        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
       - name: Generate CycloneDX SBOM
