@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: 248 250 252;
+  --color-surface: 255 255 255;
+  --color-surface-muted: 241 245 249;
+  --color-border: 226 232 240;
+  --color-fg: 15 23 42;
+  --color-muted: 71 85 105;
+  --color-primary: 13 110 140;
+  --color-primary-fg: 255 255 255;
+  --color-accent: 15 118 110;
+  --color-accent-fg: 255 255 255;
+  --color-success: 21 128 61;
+  --color-warning: 180 83 9;
+  --color-danger: 220 38 38;
+}
+
+.dark {
+  --color-bg: 15 23 42;
+  --color-surface: 30 41 59;
+  --color-surface-muted: 51 65 85;
+  --color-border: 71 85 105;
+  --color-fg: 248 250 252;
+  --color-muted: 203 213 225;
+  --color-primary: 56 189 248;
+  --color-primary-fg: 15 23 42;
+  --color-accent: 45 212 191;
+  --color-accent-fg: 15 23 42;
+  --color-success: 74 222 128;
+  --color-warning: 251 191 36;
+  --color-danger: 248 113 113;
+}
+
+@layer base {
+  html {
+    background-color: rgb(var(--color-bg));
+    color: rgb(var(--color-fg));
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Arabic', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-primary));
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

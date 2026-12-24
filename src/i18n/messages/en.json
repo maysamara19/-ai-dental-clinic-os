@@ -1,6 +1,135 @@
 {
   "app": {
     "name": "AI Dental Clinic OS",
-    "status": "Foundation phase — no real patient data"
+    "status": "UI foundation — no real patient data",
+    "clinicContext": "Active clinic"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "search": "Search...",
+    "previous": "Previous",
+    "next": "Next",
+    "loading": "Loading...",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "signOut": "Sign out",
+    "close": "Close",
+    "mainNav": "Main navigation",
+    "breadcrumb": "Breadcrumb"
+  },
+  "locale": {
+    "label": "Language",
+    "ar": "العربية",
+    "fr": "Français",
+    "en": "English"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "states": {
+    "emptyTitle": "No data yet",
+    "emptyDescription": "Records will appear here once this module is wired to live data.",
+    "errorTitle": "Something went wrong",
+    "errorDescription": "Please try again or contact your clinic administrator.",
+    "unauthorizedTitle": "Unauthorized access",
+    "unauthorizedDescription": "You do not have permission to view this page.",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "Check the URL and try again."
+  },
+  "auth": {
+    "loginTitle": "Sign in",
+    "loginSubtitle": "Access your clinic workspace securely.",
+    "clinicSlug": "Clinic identifier",
+    "email": "Email address",
+    "password": "Password",
+    "totpCode": "Verification code (6 digits)",
+    "submitLogin": "Sign in",
+    "forgotLink": "Forgot password?",
+    "forgotTitle": "Reset your password",
+    "forgotSubtitle": "Enter your email to receive reset instructions once email delivery is configured.",
+    "submitForgot": "Send request",
+    "resetTitle": "Set a new password",
+    "resetToken": "Reset token",
+    "newPassword": "New password",
+    "submitReset": "Update password",
+    "twoFactorTitle": "Two-factor authentication (2FA)",
+    "twoFactorSubtitle": "Enter your authenticator code or a recovery code.",
+    "submitTwoFactor": "Verify",
+    "pendingNotice": "Note: live database login lookup remains fail-closed until wired."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "subtitle": "Overview of today's clinic operations.",
+    "kpiAppointments": "Today's appointments",
+    "kpiPatients": "Active patients",
+    "kpiRevenue": "Monthly revenue (DZD)",
+    "kpiPending": "Pending requests",
+    "todaySchedule": "Today's schedule",
+    "recentActivity": "Recent activity",
+    "quickActions": "Quick actions",
+    "revenueSummary": "Revenue summary",
+    "notifications": "Notifications"
+  },
+  "nav": {
+    "groups": {
+      "overview": "Overview",
+      "patients": "Patients",
+      "schedule": "Schedule",
+      "clinical": "Clinical",
+      "finance": "Finance",
+      "inventory": "Inventory",
+      "communications": "Communications",
+      "reports": "Reports",
+      "settings": "Settings"
+    },
+    "items": {
+      "dashboard": "Dashboard",
+      "patients": "Patients",
+      "appointments": "Appointments",
+      "calendar": "Calendar",
+      "clinicalRecords": "Clinical records",
+      "treatmentPlans": "Treatment plans",
+      "odontogram": "Odontogram",
+      "prescriptions": "Prescriptions",
+      "finance": "Finance",
+      "invoices": "Invoices",
+      "payments": "Payments",
+      "expenses": "Expenses",
+      "cashRegister": "Cash register",
+      "inventory": "Inventory",
+      "documents": "Documents",
+      "inbox": "Unified inbox",
+      "knowledgeBase": "Knowledge base",
+      "automations": "Automations",
+      "notifications": "Notifications",
+      "reports": "Reports",
+      "settings": "Clinic settings",
+      "team": "Team & roles",
+      "billing": "Subscription & billing"
+    }
+  },
+  "platform": {
+    "groups": {
+      "overview": "Platform",
+      "clinics": "Clinics",
+      "subscriptions": "Subscriptions",
+      "audit": "Security & support"
+    },
+    "items": {
+      "overview": "Platform overview",
+      "clinics": "Registered clinics",
+      "users": "Platform admins",
+      "plans": "Subscription plans",
+      "billing": "Platform billing",
+      "usage": "Usage",
+      "auditLogs": "Audit logs",
+      "support": "Support access"
+    }
   }
 }

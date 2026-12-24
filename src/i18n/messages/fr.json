@@ -1,6 +1,135 @@
 {
   "app": {
     "name": "AI Dental Clinic OS",
-    "status": "Phase de fondation — aucune donnée patient réelle"
+    "status": "Socle d'interface — aucune donnée patient réelle",
+    "clinicContext": "Cabinet actif"
+  },
+  "common": {
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "delete": "Supprimer",
+    "search": "Rechercher...",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "loading": "Chargement...",
+    "openMenu": "Ouvrir le menu",
+    "closeMenu": "Fermer le menu",
+    "signOut": "Déconnexion",
+    "close": "Fermer",
+    "mainNav": "Navigation principale",
+    "breadcrumb": "Fil d'Ariane"
+  },
+  "locale": {
+    "label": "Langue",
+    "ar": "العربية",
+    "fr": "Français",
+    "en": "English"
+  },
+  "theme": {
+    "label": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "states": {
+    "emptyTitle": "Aucune donnée pour le moment",
+    "emptyDescription": "Les enregistrements apparaîtront ici dès que ce module sera connecté.",
+    "errorTitle": "Une erreur inattendue est survenue",
+    "errorDescription": "Veuillez réessayer ou contacter l'administrateur du cabinet.",
+    "unauthorizedTitle": "Accès non autorisé",
+    "unauthorizedDescription": "Vous n'avez pas les droits nécessaires pour consulter cette page.",
+    "notFoundTitle": "Page introuvable",
+    "notFoundDescription": "Vérifiez l'adresse et réessayez."
+  },
+  "auth": {
+    "loginTitle": "Connexion",
+    "loginSubtitle": "Accédez en toute sécurité à l'espace de votre cabinet.",
+    "clinicSlug": "Identifiant du cabinet",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "totpCode": "Code de vérification (6 chiffres)",
+    "submitLogin": "Se connecter",
+    "forgotLink": "Mot de passe oublié ?",
+    "forgotTitle": "Récupération du mot de passe",
+    "forgotSubtitle": "Saisissez votre e-mail pour recevoir les instructions lorsque le service d'envoi sera configuré.",
+    "submitForgot": "Envoyer la demande",
+    "resetTitle": "Nouveau mot de passe",
+    "resetToken": "Jeton de réinitialisation",
+    "newPassword": "Nouveau mot de passe",
+    "submitReset": "Mettre à jour",
+    "twoFactorTitle": "Double authentification (2FA)",
+    "twoFactorSubtitle": "Saisissez votre code TOTP ou un code de secours.",
+    "submitTwoFactor": "Vérifier",
+    "pendingNotice": "Note : la résolution DB de connexion reste fermée par défaut (fail-closed) jusqu'à son raccordement."
+  },
+  "dashboard": {
+    "title": "Tableau de bord",
+    "subtitle": "Vue d'ensemble des opérations du cabinet aujourd'hui.",
+    "kpiAppointments": "Rendez-vous du jour",
+    "kpiPatients": "Patients actifs",
+    "kpiRevenue": "Recettes du mois (DZD)",
+    "kpiPending": "Demandes en attente",
+    "todaySchedule": "Agenda du jour",
+    "recentActivity": "Activité récente",
+    "quickActions": "Actions rapides",
+    "revenueSummary": "Résumé financier",
+    "notifications": "Notifications"
+  },
+  "nav": {
+    "groups": {
+      "overview": "Aperçu",
+      "patients": "Patients",
+      "schedule": "Agenda",
+      "clinical": "Clinique",
+      "finance": "Finance",
+      "inventory": "Stock",
+      "communications": "Communications",
+      "reports": "Rapports",
+      "settings": "Paramètres"
+    },
+    "items": {
+      "dashboard": "Tableau de bord",
+      "patients": "Patients",
+      "appointments": "Rendez-vous",
+      "calendar": "Calendrier",
+      "clinicalRecords": "Dossiers cliniques",
+      "treatmentPlans": "Plans de traitement",
+      "odontogram": "Odontogramme",
+      "prescriptions": "Ordonnances",
+      "finance": "Finance",
+      "invoices": "Factures",
+      "payments": "Paiements",
+      "expenses": "Dépenses",
+      "cashRegister": "Caisse",
+      "inventory": "Inventaire",
+      "documents": "Documents",
+      "inbox": "Boîte unifiée",
+      "knowledgeBase": "Base de connaissances",
+      "automations": "Automatisations",
+      "notifications": "Notifications",
+      "reports": "Rapports",
+      "settings": "Paramètres du cabinet",
+      "team": "Équipe et rôles",
+      "billing": "Abonnement et facturation"
+    }
+  },
+  "platform": {
+    "groups": {
+      "overview": "Plateforme",
+      "clinics": "Cabinets",
+      "subscriptions": "Abonnements",
+      "audit": "Sécurité et support"
+    },
+    "items": {
+      "overview": "Vue plateforme",
+      "clinics": "Cabinets inscrits",
+      "users": "Administrateurs",
+      "plans": "Formules",
+      "billing": "Facturation",
+      "usage": "Consommation",
+      "auditLogs": "Journal d'audit",
+      "support": "Accès support"
+    }
   }
 }

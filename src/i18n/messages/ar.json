@@ -1,6 +1,135 @@
 {
   "app": {
     "name": "نظام إدارة عيادة الأسنان بالذكاء الاصطناعي",
-    "status": "مرحلة التأسيس — لا توجد بيانات مرضى حقيقية"
+    "status": "أساس الواجهة — لا توجد بيانات مرضى حقيقية",
+    "clinicContext": "سياق العيادة"
+  },
+  "common": {
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "confirm": "تأكيد",
+    "delete": "حذف",
+    "search": "بحث...",
+    "previous": "السابق",
+    "next": "التالي",
+    "loading": "جاري التحميل...",
+    "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
+    "signOut": "تسجيل الخروج",
+    "close": "إغلاق",
+    "mainNav": "التنقل الرئيسي",
+    "breadcrumb": "مسار التنقل"
+  },
+  "locale": {
+    "label": "اللغة",
+    "ar": "العربية",
+    "fr": "Français",
+    "en": "English"
+  },
+  "theme": {
+    "label": "المظهر",
+    "light": "فاتح",
+    "dark": "داكن",
+    "system": "النظام"
+  },
+  "states": {
+    "emptyTitle": "لا توجد بيانات بعد",
+    "emptyDescription": "ستظهر السجلات هنا بمجرد ربط الوحدة في المراحل القادمة.",
+    "errorTitle": "حدث خطأ غير متوقع",
+    "errorDescription": "يرجى المحاولة مرة أخرى أو التواصل مع مسؤول العيادة.",
+    "unauthorizedTitle": "غير مصرح بالوصول",
+    "unauthorizedDescription": "ليس لديك الصلاحية اللازمة لعرض هذه الصفحة.",
+    "notFoundTitle": "الصفحة غير موجودة",
+    "notFoundDescription": "تحقق من الرابط وحاول مرة أخرى."
+  },
+  "auth": {
+    "loginTitle": "تسجيل الدخول",
+    "loginSubtitle": "ادخل إلى مساحة عمل عيادتك بأمان.",
+    "clinicSlug": "معرّف العيادة",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "totpCode": "رمز التحقق (6 أرقام)",
+    "submitLogin": "دخول",
+    "forgotLink": "هل نسيت كلمة المرور؟",
+    "forgotTitle": "استعادة كلمة المرور",
+    "forgotSubtitle": "أدخل بريدك الإلكتروني لتلقي تعليمات الاستعادة عند تفعيل مزود البريد.",
+    "submitForgot": "إرسال الطلب",
+    "resetTitle": "تعيين كلمة مرور جديدة",
+    "resetToken": "رمز الاستعادة",
+    "newPassword": "كلمة المرور الجديدة",
+    "submitReset": "تحديث كلمة المرور",
+    "twoFactorTitle": "التحقق بخطوتين (2FA)",
+    "twoFactorSubtitle": "أدخل رمز التطبيق أو رمز الاسترداد.",
+    "submitTwoFactor": "تحقق",
+    "pendingNotice": "ملاحظة: ربط المصادقة بقاعدة البيانات قيد الإكمال في المرحلة القادمة (fail-closed)."
+  },
+  "dashboard": {
+    "title": "لوحة التحكم",
+    "subtitle": "نظرة عامة على عمليات العيادة اليوم.",
+    "kpiAppointments": "مواعيد اليوم",
+    "kpiPatients": "المرضى النشطون",
+    "kpiRevenue": "مداخيل الشهر (دج)",
+    "kpiPending": "طلبات قيد المراجعة",
+    "todaySchedule": "جدول اليوم",
+    "recentActivity": "آخر الأنشطة",
+    "quickActions": "إجراءات سريعة",
+    "revenueSummary": "ملخص الإيرادات",
+    "notifications": "الإشعارات"
+  },
+  "nav": {
+    "groups": {
+      "overview": "نظرة عامة",
+      "patients": "المرضى",
+      "schedule": "المواعيد",
+      "clinical": "الملف الطبي",
+      "finance": "المالية",
+      "inventory": "المخزون",
+      "communications": "التواصل",
+      "reports": "التقارير",
+      "settings": "الإعدادات"
+    },
+    "items": {
+      "dashboard": "لوحة التحكم",
+      "patients": "المرضى",
+      "appointments": "المواعيد",
+      "calendar": "التقويم",
+      "clinicalRecords": "السجلات السريرية",
+      "treatmentPlans": "خطط العلاج",
+      "odontogram": "مخطط الأسنان",
+      "prescriptions": "الوصفات الطبية",
+      "finance": "المالية",
+      "invoices": "الفواتير",
+      "payments": "المدفوعات",
+      "expenses": "المصاريف",
+      "cashRegister": "الصندوق",
+      "inventory": "المخزون",
+      "documents": "الوثائق",
+      "inbox": "صندوق الرسائل",
+      "knowledgeBase": "قاعدة المعرفة",
+      "automations": "الأتمتة",
+      "notifications": "الإشعارات",
+      "reports": "التقارير",
+      "settings": "إعدادات العيادة",
+      "team": "الفريق والصلاحيات",
+      "billing": "الاشتراك والفوترة"
+    }
+  },
+  "platform": {
+    "groups": {
+      "overview": "المنصة",
+      "clinics": "العيادات",
+      "subscriptions": "الاشتراكات",
+      "audit": "الأمان والدعم"
+    },
+    "items": {
+      "overview": "نظرة عامة على المنصة",
+      "clinics": "العيادات المسجلة",
+      "users": "مسؤولو المنصة",
+      "plans": "باقات الاشتراك",
+      "billing": "فوترة المنصة",
+      "usage": "الاستهلاك",
+      "auditLogs": "سجل التدقيق",
+      "support": "صلاحيات الدعم"
+    }
   }
 }
