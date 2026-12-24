@@ -1,0 +1,116 @@
+name: CI Quality & Security Gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Unit Tests, RLS Security & Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ai_dental_test
+          POSTGRES_USER: postgres_ci
+          POSTGRES_PASSWORD: ci_ephemeral_migration_pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres_ci -d ai_dental_test"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgres://app_user:ci_ephemeral_app_pw@localhost:5432/ai_dental_test
+      MIGRATION_DATABASE_URL: postgres://postgres_ci:ci_ephemeral_migration_pw@localhost:5432/ai_dental_test
+      SESSION_SECRET: ci-ephemeral-session-secret-0123456789abcdef
+      CSRF_SECRET: ci-ephemeral-csrf-secret-0123456789abcdef01
+      ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      ALLOWED_ORIGINS: http://localhost:3000
+      APP_URL: http://localhost:3000
+      APP_DB_PASSWORD: ci_ephemeral_app_pw
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies from lockfile
+        run: npm ci
+
+      - name: Verify migration integrity and ordering
+        run: node scripts/verify-migrations.mjs
+
+      - name: Secret pattern scan (no committed .env.local or keys)
+        run: |
+          if [ -f .env.local ]; then
+            echo "ERROR: .env.local must never be committed!"
+            exit 1
+          fi
+          ! git grep -nE 'BEGIN (RSA|EC|OPENSSH|PRIVATE) KEY|AKIA[0-9A-Z]{16}' -- ':!.github/workflows/*' ':!docs/*'
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Provision app_user and apply PostgreSQL 16 migrations
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') THEN CREATE ROLE app_user LOGIN PASSWORD '${APP_DB_PASSWORD}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS; END IF; END \$\$;"
+          for f in src/db/migrations/0000_*.sql src/db/migrations/0001_*.sql src/db/migrations/0002_*.sql src/db/migrations/0003_*.sql; do
+            case "$f" in *rollback*) continue ;; esac
+            echo "Applying $f"
+            psql "$MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
+
+      - name: Live PostgreSQL 16 FORCE RLS & tenant isolation tests
+        env:
+          RUN_RLS_TESTS: 'true'
+        run: npm run test:rls
+
+      - name: Production build check
+        env:
+          NODE_ENV: production
+        run: npm run build
+
+      - name: Dependency vulnerability audit (high/critical prod deps)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Generate CycloneDX SBOM
+        run: npm sbom --sbom-format cyclonedx --omit=dev > sbom.cdx.json || echo '{"bomFormat":"CycloneDX","note":"npm sbom unsupported"}' > sbom.cdx.json
+
+      - name: Upload build metadata and SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-${{ github.sha }}
+          path: |
+            sbom.cdx.json
+            package-lock.json
+          retention-days: 30

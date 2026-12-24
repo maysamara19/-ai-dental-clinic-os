@@ -1,0 +1,56 @@
+name: Controlled Release (Approval Required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Semantic version tag (e.g. v0.2.0)'
+        required: true
+        type: string
+      backup_verified:
+        description: 'Confirm pre-release PostgreSQL backup completed and verified'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  pre-release-checks:
+    name: Pre-Release Validation Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify backup confirmation
+        run: |
+          if [ "${{ inputs.backup_verified }}" != "true" ]; then
+            echo "ERROR: Production release blocked until backup_verified=true."
+            exit 1
+          fi
+          echo "Backup attestation confirmed for ${{ inputs.release_tag }}"
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify migration integrity
+        run: node scripts/verify-migrations.mjs
+
+  deploy-production:
+    name: Production Deployment (Manual Environment Approval)
+    needs: pre-release-checks
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Document deployment boundary
+        run: |
+          echo "Release ${{ inputs.release_tag }} approved for commit ${{ github.sha }}."
+          echo "Configure MIGRATION_DATABASE_URL, hosting deploy hook, and HEALTHCHECK_URL"
+          echo "in GitHub Environment 'production' secrets before enabling automated deploy."
+          echo "No production deployment executed until hosting provider is legally approved."
