@@ -1,17 +1,6 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 
-/**
- * Argon2id Password Hashing Service.
- *
- * OWASP recommended baseline for Argon2id:
- * - memoryCost: 19456 KiB (19 MiB)
- * - timeCost: 2 iterations
- * - parallelism: 1
- *
- * Uses the `argon2` package (`npm install argon2`) in Node.js runtimes.
- * Never store plaintext passwords or use weak hashes (MD5, SHA-1, plain SHA-256).
- */
 export const ARGON2ID_CONFIG = {
   memoryCost: 19_456,
   timeCost: 2,
@@ -21,6 +10,15 @@ export const ARGON2ID_CONFIG = {
 export interface PasswordHasher {
   hash(plainPassword: string): Promise<string>;
   verify(passwordHash: string, plainPassword: string): Promise<boolean>;
+}
+
+interface Argon2Module {
+  argon2id: number;
+  hash(
+    password: string,
+    options: { type: number; memoryCost: number; timeCost: number; parallelism: number },
+  ): Promise<string>;
+  verify(hash: string, password: string): Promise<boolean>;
 }
 
 export const passwordPolicySchema = z
@@ -37,34 +35,28 @@ export function validatePasswordStrength(plainPassword: string): { ok: true } | 
   return { ok: false, error: res.error.issues[0]?.message ?? 'Invalid password.' };
 }
 
-/**
- * Validates that a candidate hash looks like an Argon2id encoded string
- * before persisting to `users.password_hash` or `platform_admins.password_hash`.
- */
 export function assertArgon2idHash(hash: string): void {
   if (!hash.startsWith('$argon2id$')) {
     throw new Error('Only Argon2id password hashes ($argon2id$...) are permitted.');
   }
 }
 
-/**
- * Production Argon2id hasher backed by the `argon2` native module.
- * Lazily imports `argon2` so non-DB unit tests can run without native bindings.
- */
 export class Argon2idPasswordHasher implements PasswordHasher {
-  private async loadArgon2(): Promise<{
-    argon2id: number;
-    hash(password: string, options: { type: number; memoryCost: number; timeCost: number; parallelism: number }): Promise<string>;
-    verify(hash: string, password: string): Promise<boolean>;
-  }> {
+  private async loadArgon2(): Promise<Argon2Module> {
     try {
-      const specifier = 'argon2';
-      const mod = await import(specifier);
-      return mod as {
-        argon2id: number;
-        hash(password: string, options: { type: number; memoryCost: number; timeCost: number; parallelism: number }): Promise<string>;
-        verify(hash: string, password: string): Promise<boolean>;
+      const raw = (await import('argon2')) as unknown as Partial<Argon2Module> & {
+        default?: Partial<Argon2Module>;
       };
+      const candidate = typeof raw.verify === 'function' ? raw : raw.default;
+      if (
+        !candidate ||
+        typeof candidate.verify !== 'function' ||
+        typeof candidate.hash !== 'function' ||
+        typeof candidate.argon2id !== 'number'
+      ) {
+        throw new Error('Invalid argon2 exports.');
+      }
+      return candidate as Argon2Module;
     } catch {
       throw new Error(
         'The "argon2" package is required for live password hashing. Install it with: npm install argon2',
@@ -99,9 +91,6 @@ export function createDefaultPasswordHasher(): PasswordHasher {
   return new Argon2idPasswordHasher();
 }
 
-/**
- * Constant-time string comparison helper for tokens, digests, and codes.
- */
 export function timingSafeEqualHex(a: string, b: string): boolean {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length || a.length === 0) {
     return false;
