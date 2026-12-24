@@ -1,60 +1,29 @@
-import { resolveLocale, getMessages } from '@/i18n/request';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
-import { EmptyState } from '@/components/ui/feedback';
+import { ClinicDashboardPanel } from '@/components/clinic/clinic-dashboard-panel';
+import { getMessages, resolveLocale, t } from '@/i18n/request';
 
 export default async function DashboardPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale: raw } = await params;
-  const locale = resolveLocale(raw);
-  const m = getMessages(locale);
-
-  const kpis = [
-    { key: 'appointments', label: m.dashboard.kpiAppointments, value: '—' },
-    { key: 'patients', label: m.dashboard.kpiPatients, value: '—' },
-    { key: 'revenue', label: m.dashboard.kpiRevenue, value: '—' },
-    { key: 'pending', label: m.dashboard.kpiPending, value: '—' },
-  ];
-
+  const m = getMessages(resolveLocale(raw));
+  const s = m.stage3e;
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-foreground">{m.dashboard.title}</h1>
-        <p className="text-sm text-muted">{m.dashboard.subtitle}</p>
-      </div>
-
-      <section aria-label={m.dashboard.title} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kpis.map((kpi) => (
-          <Card key={kpi.key}>
-            <p className="text-xs font-medium text-muted">{kpi.label}</p>
-            <p className="mt-2 text-2xl font-bold text-foreground">{kpi.value}</p>
-          </Card>
-        ))}
-      </section>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader><CardTitle>{m.dashboard.todaySchedule}</CardTitle></CardHeader>
-          <CardContent><EmptyState title={m.states.emptyTitle} description={m.states.emptyDescription} /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>{m.dashboard.recentActivity}</CardTitle></CardHeader>
-          <CardContent><EmptyState title={m.states.emptyTitle} description={m.states.emptyDescription} /></CardContent>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle>{m.dashboard.revenueSummary}</CardTitle></CardHeader>
-          <CardContent><EmptyState title={m.states.emptyTitle} description={m.states.emptyDescription} /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>{m.dashboard.notifications}</CardTitle></CardHeader>
-          <CardContent><EmptyState title={m.states.emptyTitle} description={m.states.emptyDescription} /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>{m.dashboard.quickActions}</CardTitle></CardHeader>
-          <CardContent><EmptyState title={m.states.emptyTitle} description={m.states.emptyDescription} /></CardContent>
-        </Card>
-      </div>
-    </div>
+    <section className="space-y-4">
+      <h1 className="text-xl font-bold text-foreground">{t(m, 'nav.items.dashboard')}</h1>
+      <ClinicDashboardPanel
+        labels={{
+          loading: s.loading,
+          authRequired: s.authRequired,
+          loadError: s.loadError,
+          activePatients: s.activePatients,
+          newPatients: s.newPatients,
+          todayAppointments: s.todayAppointments,
+          upcomingAppointments: s.upcomingAppointments,
+          canceledAppointments: s.canceledAppointments,
+          completedAppointments: s.completedAppointments,
+          teamMembers: s.teamMembers,
+          recentActivity: s.recentActivity,
+          noResults: s.noResults,
+        }}
+      />
+    </section>
   );
 }

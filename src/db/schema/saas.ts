@@ -144,6 +144,9 @@ export const clinicUsageCounters = pgTable(
       .notNull()
       .references(() => clinics.id, { onDelete: 'restrict' }),
     periodMonth: text('period_month').notNull(), // YYYY-MM
+    activeUsersCount: integer('active_users_count').notNull().default(0),
+    patientsCount: integer('patients_count').notNull().default(0),
+    appointmentsCount: integer('appointments_count').notNull().default(0),
     aiTurnsUsed: integer('ai_turns_used').notNull().default(0),
     messagesSent: integer('messages_sent').notNull().default(0),
     storageBytesUsed: bigint('storage_bytes_used', { mode: 'bigint' }).notNull().default(0n),
