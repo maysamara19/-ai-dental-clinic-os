@@ -13,6 +13,15 @@ const FORBIDDEN_METADATA_KEYS = new Set([
   'totp_secret',
   'totpSecret',
   'totp_secret_encrypted',
+  'recovery_code',
+  'recoveryCode',
+  'recovery_codes',
+  'recoveryCodes',
+  'recovery_code_hash',
+  'reset_token',
+  'resetToken',
+  'csrf_token',
+  'csrfToken',
   'api_key',
   'apiKey',
   'authorization',
@@ -21,7 +30,7 @@ const FORBIDDEN_METADATA_KEYS = new Set([
   'prescription',
 ]);
 
-function sanitizeMetadata(input: unknown): Record<string, unknown> {
+export function sanitizeMetadata(input: unknown): Record<string, unknown> {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) {
     return {};
   }
