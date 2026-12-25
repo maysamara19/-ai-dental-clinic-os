@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { sessions } from '@/db/schema';
 import { withTenant } from '@/db/tenant';
 import { enforceCsrfAndOrigin, withSecurityHeaders } from '@/modules/auth/http';
-import { resolveClinicPrincipalFromRequest } from '@/modules/auth/request-context';
+import { resolveClinicPrincipal } from '@/modules/auth/request-context';
 import { buildClearedCookieOptions, CLINIC_SESSION_COOKIE_NAME } from '@/modules/auth/session';
 
 /**
@@ -14,7 +14,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const csrfError = enforceCsrfAndOrigin(request);
   if (csrfError) return csrfError;
 
-  const principal = await resolveClinicPrincipalFromRequest(request);
+  const principal = await resolveClinicPrincipal(request);
   if (principal) {
     await withTenant(principal.clinicId, async (tx) => {
       await tx
