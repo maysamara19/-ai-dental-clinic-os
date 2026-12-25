@@ -43,12 +43,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const ip = getClientIp(request);
   let body: unknown;
-  const accountKey = `acct:${parsed.data.clinicSlug.toLowerCase()}:${parsed.data.email.toLowerCase()}`;
-  const acctRate = await defaultRateLimitStore.consume(accountKey, AUTH_RATE_LIMITS.login);
-  if (!acctRate.allowed) {
-    return jsonError(429, 'RATE_LIMITED', 'Too many login attempts. Please try again later.', acctRate.retryAfterSeconds);
-  }
-
   try {
     body = await request.json();
   } catch {
@@ -67,6 +61,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   try {
+  const accountKey = `acct:${parsed.data.clinicSlug.toLowerCase()}:${parsed.data.email.toLowerCase()}`;
+  const acctRate = await defaultRateLimitStore.consume(accountKey, AUTH_RATE_LIMITS.login);
+  if (!acctRate.allowed) {
+    return jsonError(429, 'RATE_LIMITED', 'Too many login attempts. Please try again later.', acctRate.retryAfterSeconds);
+  }
     const db = getDb();
     const lookupRes = await db.execute(
       sql`SELECT * FROM resolve_clinic_login(${parsed.data.clinicSlug}, ${parsed.data.email})`,
