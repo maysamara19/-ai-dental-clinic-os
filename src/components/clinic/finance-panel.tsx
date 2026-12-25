@@ -37,7 +37,7 @@ export function FinancePanel({ locale }: { locale: 'ar' | 'fr' | 'en' }) {
       const pJson = (await pRes.json()) as { items?: PatientOpt[] };
       const list = pJson.items ?? [];
       setPatients(list);
-      if (list[0]?.id) setPatientId((prev) => prev || list[0].id);
+      if (list[0]?.id) setPatientId((prev) => prev || (list[0]?.id ?? ''));
     }
     setMode('live');
   }

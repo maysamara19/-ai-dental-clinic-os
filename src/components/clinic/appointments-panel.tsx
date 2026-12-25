@@ -35,13 +35,13 @@ export function AppointmentsPanel({ locale }: { locale: 'ar' | 'fr' | 'en' }) {
       const pJson = (await pRes.json()) as { items?: Opt[] };
       const list = pJson.items ?? [];
       setPatients(list);
-      if (list[0]?.id) setPatientId((prev) => prev || list[0].id);
+      if (list[0]?.id) setPatientId((prev) => prev || (list[0]?.id ?? ''));
     }
     if (mRes.ok) {
       const mJson = (await mRes.json()) as { items?: Opt[] };
       const list = mJson.items ?? [];
       setDoctors(list);
-      if (list[0]?.id) setDoctorId((prev) => prev || list[0].id);
+      if (list[0]?.id) setDoctorId((prev) => prev || (list[0]?.id ?? ''));
     }
     setMode('live');
   }
