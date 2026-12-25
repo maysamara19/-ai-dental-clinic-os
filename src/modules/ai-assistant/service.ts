@@ -144,3 +144,41 @@ export async function listApprovedKnowledgeEntries(principal: AuthenticatedClini
       .limit(100),
   );
 }
+
+export async function deleteKnowledgeEntry(
+  principal: AuthenticatedClinicPrincipal,
+  entryId: string,
+  ipAddress?: string | null,
+) {
+  const id = z.string().uuid().parse(entryId);
+  return withTenant(principal.clinicId, async (tx) => {
+    const [deleted] = await tx
+      .delete(knowledgeEntries)
+      .where(and(eq(knowledgeEntries.id, id), eq(knowledgeEntries.clinicId, principal.clinicId)))
+      .returning({ id: knowledgeEntries.id, category: knowledgeEntries.category });
+    if (!deleted) throw new DomainError(404, 'KB_ENTRY_NOT_FOUND', 'Knowledge entry not found.');
+
+    await recordAuditEvent(tx, {
+      clinicId: principal.clinicId,
+      actorUserId: principal.userId,
+      action: 'knowledge_base.deleted',
+      resourceType: 'knowledge_entry',
+      resourceId: id,
+      metadata: { category: deleted.category },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return { deleted: true, id: deleted.id };
+  });
+}
+
+export async function listAllKnowledgeEntries(principal: AuthenticatedClinicPrincipal) {
+  return withTenant(principal.clinicId, async (tx) =>
+    tx
+      .select()
+      .from(knowledgeEntries)
+      .where(eq(knowledgeEntries.clinicId, principal.clinicId))
+      .orderBy(desc(knowledgeEntries.updatedAt))
+      .limit(100),
+  );
+}

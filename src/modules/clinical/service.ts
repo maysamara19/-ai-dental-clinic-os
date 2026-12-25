@@ -395,3 +395,24 @@ export async function approvePrescription(
     return updated;
   });
 }
+
+export async function listPrescriptions(
+  principal: AuthenticatedClinicPrincipal,
+  patientId?: string,
+) {
+  requireDentistRole(principal);
+  const validPatientId = patientId ? z.string().uuid().parse(patientId) : null;
+
+  return withTenant(principal.clinicId, async (tx) => {
+    const cond = validPatientId
+      ? and(eq(prescriptions.clinicId, principal.clinicId), eq(prescriptions.patientId, validPatientId))
+      : eq(prescriptions.clinicId, principal.clinicId);
+
+    return tx
+      .select()
+      .from(prescriptions)
+      .where(cond)
+      .orderBy(desc(prescriptions.createdAt))
+      .limit(100);
+  });
+}
