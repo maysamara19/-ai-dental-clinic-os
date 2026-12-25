@@ -1,8 +1,8 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getDb } from '@/db';
-import { sessions } from '@/db/schema';
+import { sessions, users } from '@/db/schema';
 import { withTenant } from '@/db/tenant';
 import { recordAuditEvent } from '@/modules/audit/logger';
 import { enforceCsrfAndOrigin, getClientIp, jsonError, withSecurityHeaders } from '@/modules/auth/http';
@@ -43,6 +43,12 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const ip = getClientIp(request);
   let body: unknown;
+  const accountKey = `acct:${parsed.data.clinicSlug.toLowerCase()}:${parsed.data.email.toLowerCase()}`;
+  const acctRate = await defaultRateLimitStore.consume(accountKey, AUTH_RATE_LIMITS.login);
+  if (!acctRate.allowed) {
+    return jsonError(429, 'RATE_LIMITED', 'Too many login attempts. Please try again later.', acctRate.retryAfterSeconds);
+  }
+
   try {
     body = await request.json();
   } catch {
@@ -81,6 +87,26 @@ export async function POST(request: Request): Promise<NextResponse> {
 
     const passwordValid = await createDefaultPasswordHasher().verify(row.password_hash, parsed.data.password);
     if (!passwordValid) {
+      await withTenant(row.clinic_id, async (tx) => {
+        const nextAttempts = (row.failed_login_attempts ?? 0) + 1;
+        const lockUntil = nextAttempts >= 5 ? new Date(Date.now() + 15 * 60 * 1000) : null;
+        await tx
+          .update(users)
+          .set({
+            failedLoginAttempts: sql`${users.failedLoginAttempts} + 1`,
+            ...(lockUntil ? { lockedUntil: lockUntil } : {}),
+          })
+          .where(and(eq(users.id, row.user_id), eq(users.clinicId, row.clinic_id)));
+        await recordAuditEvent(tx, {
+          clinicId: row.clinic_id,
+          actorUserId: row.user_id,
+          action: 'auth.login.failed',
+          resourceType: 'user',
+          resourceId: row.user_id,
+          metadata: { locked: Boolean(lockUntil) },
+          ipAddress: ip,
+        });
+      }).catch(() => undefined);
       return jsonError(401, 'INVALID_CREDENTIALS', 'Invalid clinic, email, or password.');
     }
 
@@ -89,6 +115,12 @@ export async function POST(request: Request): Promise<NextResponse> {
     const expiresAt = new Date(now.getTime() + CLINIC_SESSION_TTL_MS);
 
     await withTenant(row.clinic_id, async (tx) => {
+      if ((row.failed_login_attempts ?? 0) > 0 || row.locked_until) {
+        await tx
+          .update(users)
+          .set({ failedLoginAttempts: 0, lockedUntil: null })
+          .where(and(eq(users.id, row.user_id), eq(users.clinicId, row.clinic_id)));
+      }
       await tx.insert(sessions).values({
         clinicId: row.clinic_id,
         userId: row.user_id,
@@ -123,7 +155,8 @@ export async function POST(request: Request): Promise<NextResponse> {
       buildSessionCookieOptions({ ttlMs: CLINIC_SESSION_TTL_MS, isProduction }),
     );
     return withSecurityHeaders(res);
-  } catch {
-    return jsonError(401, 'INVALID_CREDENTIALS', 'Invalid clinic, email, or password.');
+  } catch (err) {
+    console.error('[auth/login] unexpected error', err instanceof Error ? err.message : 'unknown');
+    return jsonError(500, 'LOGIN_ERROR', 'Unable to process login request.');
   }
 }
