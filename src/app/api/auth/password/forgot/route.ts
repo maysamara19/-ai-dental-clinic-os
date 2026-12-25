@@ -38,8 +38,12 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   return withSecurityHeaders(
     NextResponse.json(
-      { ok: true, message: 'If an account matches that email, a reset link will be sent.' },
-      { status: 202 },
+      {
+        ok: false,
+        code: 'EMAIL_PROVIDER_NOT_CONFIGURED',
+        message: 'Password reset by email is not yet enabled. Please ask your clinic administrator to reset your access.',
+      },
+      { status: 501 },
     ),
   );
 }
