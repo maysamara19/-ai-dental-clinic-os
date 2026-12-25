@@ -70,12 +70,14 @@ export async function resolveClinicPrincipal(
           id: users.id,
           clinicId: users.clinicId,
           isActive: users.isActive,
+          totpEnabled: users.totpEnabled,
         })
         .from(users)
         .where(and(eq(users.id, row.user_id), eq(users.clinicId, row.clinic_id)))
         .limit(1);
 
       if (!user || !user.isActive) return null;
+      if (user.totpEnabled && row.mfa_verified_at === null) return null;
 
       const assignedRoles = await tx
         .select({ roleId: roles.id, slug: roles.slug })
