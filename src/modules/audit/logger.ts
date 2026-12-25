@@ -53,7 +53,7 @@ const auditEntrySchema = z.object({
   action: z.string().min(1).max(120),
   resourceType: z.string().min(1).max(80),
   resourceId: z.string().max(120).nullable().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   ipAddress: z.string().max(64).nullable().optional(),
 });
 
