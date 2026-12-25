@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Badge, Button, Card, Input } from '@/components/ui/primitives';
 
 interface ChatMessage {
@@ -17,6 +17,15 @@ interface KbEntry {
   topic: string;
   keywords: string[];
   answer: string;
+  isApproved?: boolean;
+  persisted?: boolean;
+}
+
+interface ApiKbRow {
+  id: string;
+  title: string;
+  content: string;
+  isApproved: boolean;
 }
 
 const DEFAULT_KB: KbEntry[] = [
@@ -25,20 +34,31 @@ const DEFAULT_KB: KbEntry[] = [
     topic: 'أوقات العمل / Horaires',
     keywords: ['وقت', 'ساع', 'مفتوح', 'horaire', 'ouvert', 'hours', 'open', 'وقتاش'],
     answer: 'العيادة مفتوحة من السبت إلى الخميس، من 09:00 إلى 17:00. (Cabinet ouvert du samedi au jeudi, 09h00–17h00.)',
+    isApproved: true,
   },
   {
     id: 'kb-price',
     topic: 'الأسعار / Tarifs',
     keywords: ['سعر', 'شحال', 'ثمن', 'prix', 'tarif', 'cost', 'combien', 'dzd'],
     answer: 'تنظيف الأسنان يبدأ من 4,000 دج، والفحص الأولي 1,500 دج. السعر النهائي يحدّده الطبيب بعد المعاينة.',
+    isApproved: true,
   },
   {
     id: 'kb-location',
     topic: 'العنوان / Adresse',
     keywords: ['وين', 'عنوان', 'موقع', 'adresse', 'ou', 'location', 'bouira'],
     answer: 'سور الغزلان، ولاية البويرة. (Sour El Ghozlane, Bouira.)',
+    isApproved: true,
   },
 ];
+
+function extractKeywords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[\s,،./؟?!;:()]+/)
+    .filter((w) => w.length >= 3)
+    .slice(0, 12);
+}
 
 function generateSimulatedReply(input: string, kb: KbEntry[]): { text: string; needsApproval: boolean } {
   const q = input.toLowerCase();
@@ -67,6 +87,9 @@ function generateSimulatedReply(input: string, kb: KbEntry[]): { text: string; n
 
 export function AiInboxPanel({ locale }: { locale: 'ar' | 'fr' | 'en' }) {
   const [kb, setKb] = useState<KbEntry[]>(DEFAULT_KB);
+  const [dbMode, setDbMode] = useState<'loading' | 'live' | 'demo'>('loading');
+  const [kbBusy, setKbBusy] = useState(false);
+  const [kbError, setKbError] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'm-1',
@@ -89,6 +112,42 @@ export function AiInboxPanel({ locale }: { locale: 'ar' | 'fr' | 'en' }) {
     { id: 'auto-2', label: 'متابعة الغياب (No-show follow-up)', enabled: true },
     { id: 'auto-3', label: 'رسالة رضا بعد الزيارة', enabled: false },
   ]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/clinic/knowledge-base?includeDrafts=1', { credentials: 'include' })
+      .then(async (res) => {
+        if (!active) return;
+        if (!res.ok) {
+          setDbMode('demo');
+          return;
+        }
+        const rows = (await res.json()) as ApiKbRow[];
+        if (Array.isArray(rows)) {
+          setDbMode('live');
+          if (rows.length > 0) {
+            setKb(
+              rows.map((r) => ({
+                id: r.id,
+                topic: r.title,
+                answer: r.content,
+                keywords: extractKeywords(`${r.title} ${r.content}`),
+                isApproved: r.isApproved,
+                persisted: true,
+              })),
+            );
+          }
+        } else {
+          setDbMode('demo');
+        }
+      })
+      .catch(() => {
+        if (active) setDbMode('demo');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleSend(e: React.FormEvent) {
     e.preventDefault();
@@ -114,133 +173,237 @@ export function AiInboxPanel({ locale }: { locale: 'ar' | 'fr' | 'en' }) {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, approvalStatus: status } : m)));
   }
 
-  function addKb(e: React.FormEvent) {
+  async function addKb(e: React.FormEvent) {
     e.preventDefault();
-    if (!newTopic.trim() || !newAnswer.trim()) return;
-    setKb((prev) => [
-      ...prev,
-      {
-        id: `kb-${Date.now()}`,
-        topic: newTopic.trim(),
-        keywords: newTopic.toLowerCase().split(/\s+/).filter(Boolean),
-        answer: newAnswer.trim(),
-      },
-    ]);
+    const title = newTopic.trim();
+    const content = newAnswer.trim();
+    if (title.length < 2 || content.length < 5) {
+      setKbError('يرجى إدخال عنوان (حرفان+) وإجابة (5 أحرف+).');
+      return;
+    }
+    setKbError(null);
+    if (dbMode === 'live') {
+      setKbBusy(true);
+      try {
+        const res = await fetch('/api/clinic/knowledge-base', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ category: 'faq', locale, title, content }),
+        });
+        if (!res.ok) throw new Error('Failed to save');
+        const saved = (await res.json()) as ApiKbRow;
+        setKb((prev) => [
+          {
+            id: saved.id,
+            topic: saved.title,
+            answer: saved.content,
+            keywords: extractKeywords(`${saved.title} ${saved.content}`),
+            isApproved: saved.isApproved,
+            persisted: true,
+          },
+          ...prev.filter((item) => item.persisted),
+        ]);
+      } catch {
+        setKbError('تعذر حفظ السؤال في قاعدة البيانات.');
+      } finally {
+        setKbBusy(false);
+      }
+    } else {
+      setKb((prev) => [
+        {
+          id: `kb-${Date.now()}`,
+          topic: title,
+          answer: content,
+          keywords: extractKeywords(`${title} ${content}`),
+          isApproved: true,
+          persisted: false,
+        },
+        ...prev,
+      ]);
+    }
     setNewTopic('');
     setNewAnswer('');
   }
 
+  async function approveKb(entry: KbEntry) {
+    if (!entry.persisted || dbMode !== 'live') return;
+    setKbBusy(true);
+    setKbError(null);
+    try {
+      const res = await fetch(`/api/clinic/knowledge-base/${entry.id}`, {
+        method: 'PATCH',
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to approve');
+      setKb((prev) => prev.map((k) => (k.id === entry.id ? { ...k, isApproved: true } : k)));
+    } catch {
+      setKbError('تعذر اعتماد السؤال.');
+    } finally {
+      setKbBusy(false);
+    }
+  }
+
+  async function deleteKb(entry: KbEntry) {
+    if (entry.persisted && dbMode === 'live') {
+      setKbBusy(true);
+      setKbError(null);
+      try {
+        const res = await fetch(`/api/clinic/knowledge-base/${entry.id}`, {
+          method: 'DELETE',
+          credentials: 'include',
+        });
+        if (!res.ok) throw new Error('Failed to delete');
+      } catch {
+        setKbError('تعذر حذف السؤال من قاعدة البيانات.');
+        setKbBusy(false);
+        return;
+      } finally {
+        setKbBusy(false);
+      }
+    }
+    setKb((prev) => prev.filter((item) => item.id !== entry.id));
+  }
+
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-foreground">
-          {locale === 'fr' ? 'Boîte IA & Simulateur Omnicanal' : 'صندوق الرسائل الذكي ومحاكي AI Automation'}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {locale === 'fr'
-            ? 'Mode simulation sécurisé — aucune note médicale n’est envoyée à un LLM externe. Toute réservation exige l’accord de la secrétaire.'
-            : 'وضع محاكاة آمن (دارجة / عربية / فرنسية) — لا تُرسل أي ملاحظات طبية لـ LLM خارجي، وكل حجز يتطلب موافقة السكرتيرة.'}
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-slate-900">صندوق الرسائل وقاعدة المعرفة (AI)</h2>
+        {dbMode === 'live' ? (
+          <Badge tone="success">متصل بـ PostgreSQL (حفظ فعلي)</Badge>
+        ) : dbMode === 'demo' ? (
+          <Badge tone="warning">وضع العرض التجريبي (غير مسجّل الدخول)</Badge>
+        ) : (
+          <Badge tone="neutral">جاري التحقق من الاتصال...</Badge>
+        )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="flex flex-col justify-between gap-3 p-4 lg:col-span-2">
-          <div className="flex items-center justify-between border-b border-border pb-2">
-            <span className="font-semibold text-foreground">WhatsApp / Instagram / Messenger (Simulator)</span>
-            <Badge>AI Guard ON</Badge>
-          </div>
-          <div className="max-h-[360px] space-y-2 overflow-y-auto py-1">
-            {messages.map((m) => (
+      <Card className="p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold text-slate-900">محاكي الدارجة / العربية / الفرنسية</h3>
+          <Badge tone="neutral">موافقة بشرية إلزامية للحجز</Badge>
+        </div>
+        <div className="mb-3 max-h-80 space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
+          {messages.map((m) => (
+            <div key={m.id} className={m.role === 'patient' ? 'text-end' : 'text-start'}>
               <div
-                key={m.id}
-                className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
+                className={
                   m.role === 'patient'
-                    ? 'ms-auto bg-primary text-primary-foreground'
-                    : 'me-auto border border-border bg-surface-muted text-foreground'
-                }`}
+                    ? 'inline-block max-w-[85%] rounded-lg bg-sky-700 px-3 py-2 text-sm text-white'
+                    : 'inline-block max-w-[85%] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800'
+                }
               >
                 <p>{m.text}</p>
                 {m.needsApproval && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
                     {m.approvalStatus === 'pending' ? (
                       <>
                         <Button size="sm" onClick={() => setApproval(m.id, 'approved')}>
-                          موافقة السكرتيرة
+                          موافقة وتثبيت
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => setApproval(m.id, 'rejected')}>
+                        <Button size="sm" variant="secondary" onClick={() => setApproval(m.id, 'rejected')}>
                           رفض
                         </Button>
                       </>
                     ) : (
-                      <Badge>{m.approvalStatus === 'approved' ? 'تم التأكيد' : 'مرفوض'}</Badge>
+                      <Badge tone={m.approvalStatus === 'approved' ? 'success' : 'danger'}>
+                        {m.approvalStatus === 'approved' ? 'تمت الموافقة' : 'مرفوض'}
+                      </Badge>
                     )}
                   </div>
                 )}
               </div>
-            ))}
-          </div>
-          <form onSubmit={handleSend} className="flex gap-2">
-            <Input
-              className="flex-1"
-              placeholder="جرّب: وقتاش راكم مفتوحين؟ / نحب موعد غدوة / عندي ألم"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <Button type="submit">إرسال</Button>
-          </form>
-        </Card>
-
-        <div className="space-y-4">
-          <Card className="space-y-3 p-4">
-            <h2 className="text-sm font-semibold text-foreground">الأتمتة (Automations)</h2>
-            <div className="space-y-2">
-              {automations.map((auto) => (
-                <label key={auto.id} className="flex items-center justify-between gap-2 text-xs text-foreground">
-                  <span>{auto.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={auto.enabled}
-                    onChange={() =>
-                      setAutomations((prev) =>
-                        prev.map((a) => (a.id === auto.id ? { ...a, enabled: !a.enabled } : a)),
-                      )
-                    }
-                  />
-                </label>
-              ))}
             </div>
-          </Card>
+          ))}
+        </div>
+        <form onSubmit={handleSend} className="flex gap-2">
+          <Input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="اكتب رسالة مريض للتجربة (مثال: نحجز موعد / شحال السعر؟ / عندي ألم)..."
+          />
+          <Button type="submit">إرسال</Button>
+        </form>
+      </Card>
 
-          <Card className="space-y-3 p-4">
-            <h2 className="text-sm font-semibold text-foreground">قاعدة المعرفة (Knowledge Base)</h2>
-            <ul className="space-y-2 text-xs">
-              {kb.map((item) => (
-                <li key={item.id} className="flex items-start justify-between gap-2 rounded border border-border p-2">
-                  <div>
-                    <p className="font-semibold text-foreground">{item.topic}</p>
-                    <p className="text-muted">{item.answer}</p>
+      <Card className="p-4">
+        <h3 className="mb-3 font-semibold text-slate-900">قاعدة المعرفة القابلة للتعديل والحذف</h3>
+        {kbError && <p className="mb-2 text-sm text-red-700">{kbError}</p>}
+        <form onSubmit={addKb} className="mb-4 grid gap-2 sm:grid-cols-3">
+          <Input
+            value={newTopic}
+            onChange={(e) => setNewTopic(e.target.value)}
+            placeholder="الموضوع (مثال: تقويم الأسنان)"
+          />
+          <Input
+            value={newAnswer}
+            onChange={(e) => setNewAnswer(e.target.value)}
+            placeholder="الإجابة المعتمدة للعيادة..."
+          />
+          <Button type="submit" disabled={kbBusy}>
+            {kbBusy ? 'جاري الحفظ...' : 'إضافة سؤال'}
+          </Button>
+        </form>
+        <div className="space-y-2">
+          {kb.length === 0 ? (
+            <p className="text-sm text-slate-500">لا توجد أسئلة حالياً. أضف أول سؤال أعلاه.</p>
+          ) : (
+            kb.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-slate-200 p-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium text-slate-900">{item.topic}</span>
+                    {item.persisted && (
+                      <Badge tone={item.isApproved ? 'success' : 'warning'}>
+                        {item.isApproved ? 'معتمد' : 'مسودة'}
+                      </Badge>
+                    )}
                   </div>
+                  <p className="text-sm text-slate-600">{item.answer}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {item.persisted && !item.isApproved && (
+                    <Button size="sm" onClick={() => approveKb(item)} disabled={kbBusy}>
+                      اعتماد
+                    </Button>
+                  )}
                   <Button
-                    type="button"
                     size="sm"
-                    variant="ghost"
-                    onClick={() => setKb((prev) => prev.filter((k) => k.id !== item.id))}
+                    variant="secondary"
+                    onClick={() => deleteKb(item)}
+                    disabled={kbBusy}
                   >
                     حذف
                   </Button>
-                </li>
-              ))}
-            </ul>
-            <form onSubmit={addKb} className="space-y-2">
-              <Input placeholder="الموضوع / الكلمات" value={newTopic} onChange={(e) => setNewTopic(e.target.value)} />
-              <Input placeholder="الجواب المعتمد" value={newAnswer} onChange={(e) => setNewAnswer(e.target.value)} />
-              <Button type="submit" size="sm" variant="outline" className="w-full">
-                إضافة لقاعدة المعرفة
-              </Button>
-            </form>
-          </Card>
+                </div>
+              </div>
+            ))
+          )}
         </div>
-      </div>
+      </Card>
+
+      <Card className="p-4">
+        <h3 className="mb-3 font-semibold text-slate-900">الأتمتة (Simulated Toggles)</h3>
+        <div className="space-y-2">
+          {automations.map((a) => (
+            <label key={a.id} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+              <span className="text-sm text-slate-800">{a.label}</span>
+              <input
+                type="checkbox"
+                checked={a.enabled}
+                onChange={() =>
+                  setAutomations((prev) =>
+                    prev.map((x) => (x.id === a.id ? { ...x, enabled: !x.enabled } : x)),
+                  )
+                }
+              />
+            </label>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }
